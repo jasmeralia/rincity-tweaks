@@ -2,9 +2,6 @@ name: Python Lint
 
 on:
   pull_request:
-    paths:
-      - '**/*.py'
-      - '.github/workflows/python-lint.yml'
   push:
     branches:
       - master
