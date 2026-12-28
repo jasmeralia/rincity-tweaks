@@ -115,7 +115,7 @@
     }
 
     function visibleRows() {
-        const words = searchTerm.toLowerCase().split(/\s+/).filter(Boolean);
+        const words = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
         const rows = allRows.filter(r => {
             if (notedOnly && !r.note) return false;
@@ -144,7 +144,7 @@
     }
 
     function toggleTag(name) {
-        tags = tags.includes(name) ? tags.filter(t => t !== name) : tags.concat(name);
+        tags = tags.includes(name) ? [] : [name];
         update();
     }
 
@@ -153,6 +153,10 @@
     // -------------------------------------------------------------------------
 
     function update() {
+        const focusedChip = ui.chips.contains(document.activeElement)
+            ? [...ui.chips.children].indexOf(document.activeElement)
+            : -1;
+        const clearHadFocus = document.activeElement === ui.clear;
         ui.pills.forEach(([col, pill]) => pill.setAttribute('aria-pressed', String(sortCol === col)));
         ui.direction.textContent = sortCol === 'title'
             ? (sortDir === 'asc' ? 'A to Z' : 'Z to A')
@@ -165,7 +169,14 @@
             chip.setAttribute('aria-label', 'Remove filter ' + name);
             ui.chips.appendChild(chip);
         });
-        ui.clear.hidden = !(searchTerm || notedOnly || tags.length);
+        ui.clear.hidden = !(searchTerm.trim() || notedOnly || tags.length);
+
+        if (focusedChip !== -1) {
+            const chips = [...ui.chips.children];
+            (chips[Math.min(focusedChip, chips.length - 1)] || ui.search).focus();
+        } else if (clearHadFocus && ui.clear.hidden) {
+            ui.search.focus();
+        }
 
         const rows = visibleRows();
         ui.summary.textContent = rows.length + ' of ' + allRows.length + ' galleries';
@@ -181,22 +192,29 @@
     function buildTile(row) {
         const tile = button('rincgf-tile', '', () => openDrawer(row.gallery_id));
         tile.dataset.galleryId = row.gallery_id;
+        tile.setAttribute('aria-label', row.title);
         if (!row.available) tile.classList.add('rincgf-tile-unavailable');
 
         tile.appendChild(cover(row));
         tile.appendChild(el('span', { className: 'rincgf-tile-title', textContent: row.title }));
         tile.appendChild(el('span', { className: 'rincgf-tile-date', textContent: tileDate(row) }));
         if (row.note) {
-            tile.appendChild(el('span', { className: 'rincgf-tile-note', textContent: 'Note: ' + row.note }));
+            const preview = el('span', { className: 'rincgf-tile-note', textContent: 'Note: ' + row.note });
+            preview.setAttribute('aria-hidden', 'true');
+            tile.appendChild(preview);
         }
         return tile;
     }
 
     function cover(row) {
         if (row.cover_image_url) {
-            return el('img', { className: 'rincgf-cover', src: row.cover_image_url, alt: '', loading: 'lazy' });
+            const img = el('img', { className: 'rincgf-cover', alt: '', loading: 'lazy' });
+            img.src = row.cover_image_url;
+            return img;
         }
-        return el('span', { className: 'rincgf-cover rincgf-cover-empty', textContent: row.title.charAt(0) });
+        const fallback = el('span', { className: 'rincgf-cover rincgf-cover-empty', textContent: row.title.charAt(0) });
+        fallback.setAttribute('aria-hidden', 'true');
+        return fallback;
     }
 
     function tileDate(row) {
@@ -225,6 +243,8 @@
 
     function closeDrawer() {
         if (selectedId === null) return;
+        const row = selectedRow();
+        if (draft !== null && draft !== (row ? row.note || '' : '') && !confirm('Discard your unsaved note changes?')) return;
         const id = selectedId;
         selectedId = null;
         ui.layer.hidden = true;
@@ -267,6 +287,9 @@
             heading.textContent = row.title;
         }
         ui.drawer.appendChild(heading);
+        if (row.url) {
+            ui.drawer.appendChild(el('a', { className: 'rincgf-open-gallery', href: row.url, textContent: 'Open gallery' }));
+        }
 
         const dates = el('div', { className: 'rincgf-dates' });
         [
@@ -305,7 +328,7 @@
         const actions = el('div', { className: 'rincgf-note-actions' });
 
         if (draft !== null) {
-            const textarea = el('textarea', { className: 'rincgf-inline-note', maxLength: 2000, rows: 4, value: draft });
+            const textarea = el('textarea', { className: 'rincgf-inline-note', maxLength: 2000, rows: 4, value: draft, readOnly: busy });
             textarea.setAttribute('aria-label', 'Note');
             textarea.addEventListener('input', () => { draft = textarea.value; });
             section.appendChild(textarea);
@@ -351,7 +374,7 @@
                     ? Object.assign({}, r, { note: saved, note_updated_at: data.note_updated_at || r.note_updated_at })
                     : r
             );
-            if (selectedId === galleryId) draft = null;
+            if (selectedId === galleryId && draft === note) draft = null;
         } catch (err) {
             reportError(galleryId, 'Could not save note. Please try again.');
         }
@@ -371,6 +394,7 @@
             allRows = allRows.filter(r => r.gallery_id !== row.gallery_id);
             update();
             if (selectedId === row.gallery_id) closeDrawer();
+            else if (selectedId !== null) renderDrawer('.rincgf-close');
         } catch (err) {
             busy = false;
             reportError(row.gallery_id, 'Could not remove favorite. Please try again.');
@@ -431,7 +455,12 @@
 
         const res = await fetch(url, opts);
         if (!res.ok) {
-            throw new Error('HTTP ' + res.status);
+            let msg = 'HTTP ' + res.status;
+            try {
+                const data = await res.json();
+                if (data.message) msg = data.message;
+            } catch (_) {}
+            throw new Error(msg);
         }
         return res.json();
     }

@@ -95,6 +95,11 @@
     margin: 0.4em 0 0;
 }
 
+.rin-favorites-table-container .rincgf-error,
+.rincgf-drawer .rincgf-error {
+    color: #f08a7c;
+}
+
 .rincgf-login-required {
     font-style: italic;
 }
