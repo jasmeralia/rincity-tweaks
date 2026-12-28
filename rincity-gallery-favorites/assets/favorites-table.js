@@ -8,306 +8,364 @@
     const cfg = window.rincgf || {};
     if (!cfg.restBase || !cfg.nonce) return;
 
+    const SORTS = [
+        ['gallery_published_at', 'Published'],
+        ['favorite_added_at', 'Favorited'],
+        ['note_updated_at', 'Note updated'],
+        ['title', 'Title'],
+    ];
+
     // -------------------------------------------------------------------------
     // State
     // -------------------------------------------------------------------------
 
     let allRows    = [];
-    let sortCol    = 'favorite_added_at';
+    let sortCol    = 'gallery_published_at';
     let sortDir    = 'desc';
     let searchTerm = '';
-    let editingId  = null; // gallery_id currently being edited
-    let tableBody  = null; // stable div — never recreated during typing
-    let loading    = true;
+    let notedOnly  = false;
+    let tags       = [];   // active category filters
+    let selectedId = null; // gallery_id shown in the drawer
+    let draft      = null; // note text while editing, otherwise null
+    let drawerMsg  = '';
+    let busy       = false;
+    const ui       = {};   // persistent nodes, so typing and focus survive updates
 
-    const SORT_COLS = ['title', 'gallery_published_at', 'favorite_added_at', 'note_updated_at'];
+    boot();
 
-    // -------------------------------------------------------------------------
-    // Boot
-    // -------------------------------------------------------------------------
-
-    initShell();
-    loadFavorites();
-
-    // -------------------------------------------------------------------------
-    // Shell — created once; search input is never replaced while the user types
-    // -------------------------------------------------------------------------
-
-    function initShell() {
+    async function boot() {
         container.textContent = '';
-        tableBody = null;
-
-        const searchWrap  = el('div', { className: 'rincgf-search-wrap' });
-        const searchInput = el('input', {
-            type        : 'search',
-            className   : 'rincgf-search',
-            placeholder : 'Search by title, note, or category…',
-            value       : searchTerm,
-        });
-        // Update table only — never recreate the input — so mobile keyboards stay open.
-        searchInput.addEventListener('input', e => {
-            searchTerm = e.target.value;
-            editingId  = null;
-            updateTable();
-        });
-        searchWrap.appendChild(searchInput);
-        container.appendChild(searchWrap);
-
-        tableBody = el('div', { className: 'rincgf-table-body' });
-        container.appendChild(tableBody);
-    }
-
-    // -------------------------------------------------------------------------
-    // Data loading
-    // -------------------------------------------------------------------------
-
-    async function loadFavorites() {
+        container.appendChild(el('p', { className: 'rincgf-table-loading', textContent: 'Loading…' }));
         try {
             const data = await apiFetch('GET', '/favorites');
             allRows = data.rows || [];
-            loading = false;
-            updateTable();
         } catch (err) {
-            loading = false;
-            showError('Could not load favorites. Please refresh the page.');
+            container.textContent = '';
+            container.appendChild(el('p', { className: 'rincgf-error', textContent: 'Could not load favorites. Please refresh the page.' }));
+            return;
         }
+        buildShell();
+        update();
+    }
+
+    // -------------------------------------------------------------------------
+    // Shell — created once
+    // -------------------------------------------------------------------------
+
+    function buildShell() {
+        container.textContent = '';
+
+        ui.search = el('input', { type: 'search', className: 'rincgf-search', placeholder: 'Search titles, notes, categories' });
+        ui.search.setAttribute('aria-label', 'Search favorites');
+        // Never recreate the input, so mobile keyboards stay open.
+        ui.search.addEventListener('input', () => { searchTerm = ui.search.value; update(); });
+
+        const toolbar = el('div', { className: 'rincgf-toolbar' });
+        toolbar.appendChild(ui.search);
+        toolbar.appendChild(el('span', { className: 'rincgf-sort-label', textContent: 'Sort by' }));
+
+        ui.pills = SORTS.map(([col, label]) => {
+            const pill = button('rincgf-pill', label, () => setSort(col));
+            toolbar.appendChild(pill);
+            return [col, pill];
+        });
+        ui.direction = button('rincgf-pill rincgf-direction', '', () => {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            update();
+        });
+        ui.noted = button('rincgf-pill', 'With notes', () => { notedOnly = !notedOnly; update(); });
+        toolbar.appendChild(ui.direction);
+        toolbar.appendChild(ui.noted);
+
+        ui.status = el('div', { className: 'rincgf-status-row' });
+        ui.summary = el('span', { className: 'rincgf-summary' });
+        ui.summary.setAttribute('aria-live', 'polite');
+        ui.chips = el('span', { className: 'rincgf-chips' });
+        ui.clear = button('rincgf-link-btn', 'Clear all', () => {
+            searchTerm = ui.search.value = '';
+            notedOnly = false;
+            tags = [];
+            update();
+        });
+        ui.status.append(ui.summary, ui.chips, ui.clear);
+
+        ui.empty = el('p', { className: 'rincgf-empty' });
+        ui.grid = el('div', { className: 'rincgf-grid' });
+        container.append(toolbar, ui.status, ui.empty, ui.grid);
+
+        // The drawer lives on <body> so theme stacking contexts cannot clip it.
+        ui.layer = el('div', { className: 'rincgf-drawer-layer', hidden: true });
+        const backdrop = el('div', { className: 'rincgf-backdrop' });
+        backdrop.addEventListener('click', closeDrawer);
+        ui.drawer = el('div', { className: 'rincgf-drawer' });
+        ui.drawer.setAttribute('role', 'dialog');
+        ui.drawer.setAttribute('aria-modal', 'true');
+        ui.drawer.setAttribute('aria-label', 'Gallery details');
+        ui.layer.append(backdrop, ui.drawer);
+        document.body.appendChild(ui.layer);
+        document.addEventListener('keydown', onKeydown);
     }
 
     // -------------------------------------------------------------------------
     // Filtering & sorting (all in memory)
     // -------------------------------------------------------------------------
 
+    function categoryNames(row) {
+        return (row.categories || []).map(c => c.name);
+    }
+
     function visibleRows() {
-        let rows = allRows.slice();
+        const words = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
-        if (searchTerm) {
-            const term = searchTerm.toLowerCase();
-            rows = rows.filter(r =>
-                r.title.toLowerCase().includes(term) ||
-                (r.note || '').toLowerCase().includes(term) ||
-                (r.categories || []).some(c => c.name.toLowerCase().includes(term))
-            );
-        }
-
-        rows.sort((a, b) => {
-            const av = (a[sortCol] || '').toLowerCase();
-            const bv = (b[sortCol] || '').toLowerCase();
-            if (av < bv) return sortDir === 'asc' ? -1 : 1;
-            if (av > bv) return sortDir === 'asc' ? 1 : -1;
-            return 0;
+        const rows = allRows.filter(r => {
+            if (notedOnly && !r.note) return false;
+            const names = categoryNames(r);
+            if (!tags.every(t => names.includes(t))) return false;
+            const haystack = [r.title, r.note || ''].concat(names).join(' ').toLowerCase();
+            return words.every(w => haystack.includes(w));
         });
 
-        return rows;
+        return rows.sort((a, b) => {
+            const av = (a[sortCol] || '').toLowerCase();
+            const bv = (b[sortCol] || '').toLowerCase();
+            const order = av < bv ? -1 : av > bv ? 1 : a.title.localeCompare(b.title);
+            return sortDir === 'asc' ? order : -order;
+        });
     }
 
-    // -------------------------------------------------------------------------
-    // Rendering
-    // -------------------------------------------------------------------------
-
-    // Full re-render: rebuilds shell + table (called on sort, edit, save, cancel).
-    function render() {
-        initShell();
-        updateTable();
-    }
-
-    // Table-only update: never touches the search input (called on keypress).
-    function updateTable() {
-        if (!tableBody) {
-            render();
-            return;
+    function setSort(col) {
+        if (sortCol === col) {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortCol = col;
+            sortDir = col === 'title' ? 'asc' : 'desc';
         }
-        tableBody.textContent = '';
+        update();
+    }
 
-        if (loading) {
-            const p = el('p', { className: 'rincgf-table-loading' });
-            p.textContent = 'Loading…';
-            tableBody.appendChild(p);
-            return;
+    function toggleTag(name) {
+        tags = tags.includes(name) ? [] : [name];
+        update();
+    }
+
+    // -------------------------------------------------------------------------
+    // Grid
+    // -------------------------------------------------------------------------
+
+    function update() {
+        const focusedChip = ui.chips.contains(document.activeElement)
+            ? [...ui.chips.children].indexOf(document.activeElement)
+            : -1;
+        const clearHadFocus = document.activeElement === ui.clear;
+        ui.pills.forEach(([col, pill]) => pill.setAttribute('aria-pressed', String(sortCol === col)));
+        ui.direction.textContent = sortCol === 'title'
+            ? (sortDir === 'asc' ? 'A to Z' : 'Z to A')
+            : (sortDir === 'desc' ? 'Newest first' : 'Oldest first');
+        ui.noted.setAttribute('aria-pressed', String(notedOnly));
+
+        ui.chips.textContent = '';
+        tags.forEach(name => {
+            const chip = button('rincgf-chip', name + ' ×', () => toggleTag(name));
+            chip.setAttribute('aria-label', 'Remove filter ' + name);
+            ui.chips.appendChild(chip);
+        });
+        ui.clear.hidden = !(searchTerm.trim() || notedOnly || tags.length);
+
+        if (focusedChip !== -1) {
+            const chips = [...ui.chips.children];
+            (chips[Math.min(focusedChip, chips.length - 1)] || ui.search).focus();
+        } else if (clearHadFocus && ui.clear.hidden) {
+            ui.search.focus();
         }
 
         const rows = visibleRows();
+        ui.summary.textContent = rows.length + ' of ' + allRows.length + ' galleries';
+        ui.empty.hidden = rows.length > 0;
+        ui.empty.textContent = allRows.length
+            ? 'No favorites match. Try fewer filters.'
+            : 'You have no favorite galleries yet. Visit a gallery page to add one.';
 
-        if (allRows.length === 0) {
-            const p = el('p', { className: 'rincgf-empty' });
-            p.textContent = 'You have no favorite galleries yet. Visit a gallery page to add one.';
-            tableBody.appendChild(p);
-            return;
-        }
-
-        if (rows.length === 0) {
-            const p = el('p', { className: 'rincgf-empty' });
-            p.textContent = 'No favorites match your search.';
-            tableBody.appendChild(p);
-            return;
-        }
-
-        const table = el('table', { className: 'rincgf-table' });
-        const thead = document.createElement('thead');
-        const hrow  = document.createElement('tr');
-
-        renderTh(hrow, 'title',               'Gallery',       true);
-        renderTh(hrow, null,                  'Categories',    false);
-        renderTh(hrow, 'gallery_published_at', 'Published',    true);
-        renderTh(hrow, 'favorite_added_at',    'Favorited',    true);
-        renderTh(hrow, 'note_updated_at',      'Note updated', true);
-        renderTh(hrow, null,                   'Note',         false);
-        renderTh(hrow, null,                   'Actions',      false);
-
-        thead.appendChild(hrow);
-        table.appendChild(thead);
-
-        const tbody = document.createElement('tbody');
-        rows.forEach(row => tbody.appendChild(buildRow(row)));
-        table.appendChild(tbody);
-
-        tableBody.appendChild(table);
+        ui.grid.textContent = '';
+        rows.forEach(row => ui.grid.appendChild(buildTile(row)));
     }
 
-    function renderTh(parent, col, label, sortable) {
-        const th = document.createElement('th');
-        if (sortable && col) {
-            const btn = el('button', { type: 'button', className: 'rincgf-sort-btn' });
-            btn.textContent = label;
-            if (sortCol === col) {
-                btn.appendChild(document.createTextNode(' ' + (sortDir === 'asc' ? '▲' : '▼')));
-            }
-            btn.addEventListener('click', () => {
-                if (sortCol === col) {
-                    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-                } else {
-                    sortCol = col;
-                    sortDir = 'desc';
-                }
-                editingId = null;
-                render();
-            });
-            th.appendChild(btn);
-        } else {
-            th.textContent = label;
+    function buildTile(row) {
+        const tile = button('rincgf-tile', '', () => openDrawer(row.gallery_id));
+        tile.dataset.galleryId = row.gallery_id;
+        tile.setAttribute('aria-label', row.title);
+        if (!row.available) tile.classList.add('rincgf-tile-unavailable');
+
+        tile.appendChild(cover(row));
+        tile.appendChild(el('span', { className: 'rincgf-tile-title', textContent: row.title }));
+        tile.appendChild(el('span', { className: 'rincgf-tile-date', textContent: tileDate(row) }));
+        if (row.note) {
+            const preview = el('span', { className: 'rincgf-tile-note', textContent: 'Note: ' + row.note });
+            preview.setAttribute('aria-hidden', 'true');
+            tile.appendChild(preview);
         }
-        parent.appendChild(th);
+        return tile;
     }
 
-    function buildRow(row) {
-        const tr = document.createElement('tr');
-        if (!row.available) {
-            tr.className = 'rincgf-row-unavailable';
+    function cover(row) {
+        if (row.cover_image_url) {
+            const img = el('img', { className: 'rincgf-cover', alt: '', loading: 'lazy' });
+            img.src = row.cover_image_url;
+            return img;
         }
+        const fallback = el('span', { className: 'rincgf-cover rincgf-cover-empty', textContent: row.title.charAt(0) });
+        fallback.setAttribute('aria-hidden', 'true');
+        return fallback;
+    }
 
-        // Gallery title + thumbnail
-        const tdTitle = document.createElement('td');
-        tdTitle.className = 'rincgf-title-cell';
+    function tileDate(row) {
+        if (sortCol === 'favorite_added_at') return 'Favorited ' + formatTimestamp(row.favorite_added_at);
+        if (sortCol === 'note_updated_at') {
+            return row.note_updated_at ? 'Note ' + formatTimestamp(row.note_updated_at) : 'No note yet';
+        }
+        return 'Published ' + formatLocalDate(row.gallery_published_at);
+    }
+
+    // -------------------------------------------------------------------------
+    // Drawer
+    // -------------------------------------------------------------------------
+
+    function selectedRow() {
+        return allRows.find(r => r.gallery_id === selectedId);
+    }
+
+    function openDrawer(galleryId) {
+        selectedId = galleryId;
+        draft = null;
+        drawerMsg = '';
+        ui.layer.hidden = false;
+        renderDrawer('.rincgf-close');
+    }
+
+    function closeDrawer() {
+        if (selectedId === null) return;
+        const row = selectedRow();
+        if (draft !== null && draft !== (row ? row.note || '' : '') && !confirm('Discard your unsaved note changes?')) return;
+        const id = selectedId;
+        selectedId = null;
+        ui.layer.hidden = true;
+        ui.drawer.textContent = '';
+        const tile = ui.grid.querySelector('[data-gallery-id="' + id + '"]');
+        (tile || ui.search).focus();
+    }
+
+    function onKeydown(e) {
+        if (selectedId === null) return;
+        if (e.key === 'Escape') {
+            closeDrawer();
+            return;
+        }
+        if (e.key !== 'Tab') return;
+        const items = ui.drawer.querySelectorAll('a[href], button:not([disabled]), textarea');
+        const first = items[0];
+        const last  = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    }
+
+    function renderDrawer(focusSelector) {
+        const row = selectedRow();
+        if (!row) return;
+        ui.drawer.textContent = '';
+
+        ui.drawer.appendChild(button('rincgf-pill rincgf-close', 'Close', closeDrawer));
+        ui.drawer.appendChild(cover(row));
+
+        const heading = el('h2', { className: 'rincgf-drawer-title' });
         if (row.available && row.url) {
-            const a = el('a', { href: row.url });
-            a.textContent = row.title;
-            tdTitle.appendChild(a);
+            heading.appendChild(el('a', { href: row.url, textContent: row.title }));
         } else {
-            tdTitle.appendChild(document.createTextNode(row.title));
+            heading.textContent = row.title;
         }
-        if (row.cover_image_url && row.available && row.url) {
-            const imgLink = el('a', { href: row.url, className: 'rincgf-thumb-link' });
-            const img     = document.createElement('img');
-            img.src       = row.cover_image_url;
-            img.alt       = row.title;
-            img.width     = 144;
-            img.height    = 180;
-            img.style.cssText = 'width:144px;height:180px;object-fit:cover;object-position:center;display:block;';
-            imgLink.appendChild(img);
-            tdTitle.appendChild(imgLink);
+        ui.drawer.appendChild(heading);
+        if (row.url) {
+            ui.drawer.appendChild(el('a', { className: 'rincgf-open-gallery', href: row.url, textContent: 'Open gallery' }));
         }
-        tr.appendChild(tdTitle);
 
-        // Categories
-        const tdCats = document.createElement('td');
-        tdCats.className = 'rincgf-cats-cell';
-        (row.categories || []).forEach((cat, i) => {
-            if (i > 0) {
-                tdCats.appendChild(document.createTextNode(', '));
-            }
-            if (cat.url) {
-                const a = el('a', { href: cat.url });
-                a.textContent = cat.name;
-                tdCats.appendChild(a);
-            } else {
-                tdCats.appendChild(document.createTextNode(cat.name));
-            }
+        const dates = el('div', { className: 'rincgf-dates' });
+        [
+            ['Published', formatLocalDate(row.gallery_published_at)],
+            ['Favorited', formatTimestamp(row.favorite_added_at)],
+            ['Note updated', formatTimestamp(row.note_updated_at)],
+        ].forEach(([label, value]) => {
+            const span = el('span', { textContent: label + ' ' });
+            span.appendChild(el('b', { textContent: value }));
+            dates.appendChild(span);
         });
-        tr.appendChild(tdCats);
+        ui.drawer.appendChild(dates);
 
-        // Published date
-        tr.appendChild(dateCell(row.gallery_published_at));
+        ui.drawer.appendChild(noteSection(row));
 
-        // Favorited date
-        tr.appendChild(dateCell(row.favorite_added_at));
-
-        // Note updated date
-        tr.appendChild(dateCell(row.note_updated_at));
-
-        // Note / inline editor
-        const tdNote = document.createElement('td');
-        tdNote.className = 'rincgf-note-cell';
-
-        if (editingId === row.gallery_id) {
-            const textarea = el('textarea', {
-                className : 'rincgf-inline-note',
-                maxLength : 2000,
-                rows      : 3,
+        const cats = el('div', { className: 'rincgf-cats' });
+        categoryNames(row).forEach(name => {
+            const chip = button('rincgf-pill rincgf-cat', name, () => {
+                toggleTag(name);
+                renderDrawer();
+                const same = [...ui.drawer.querySelectorAll('.rincgf-cat')].find(c => c.textContent === name);
+                if (same) same.focus();
             });
-            textarea.value = row.note || '';
+            chip.setAttribute('aria-pressed', String(tags.includes(name)));
+            cats.appendChild(chip);
+        });
+        ui.drawer.appendChild(cats);
 
-            const btnSave = el('button', { type: 'button', className: 'rincgf-btn rincgf-btn-save' });
-            btnSave.textContent = 'Save';
-            btnSave.addEventListener('click', () => handleSaveNote(row.gallery_id, textarea.value));
-
-            const btnCancel = el('button', { type: 'button', className: 'rincgf-btn rincgf-btn-cancel' });
-            btnCancel.textContent = 'Cancel';
-            btnCancel.addEventListener('click', () => { editingId = null; render(); });
-
-            tdNote.appendChild(textarea);
-            tdNote.appendChild(document.createTextNode(' '));
-            tdNote.appendChild(btnSave);
-            tdNote.appendChild(document.createTextNode(' '));
-            tdNote.appendChild(btnCancel);
-        } else {
-            const noteSpan = el('span', { className: 'rincgf-note-preview' });
-            noteSpan.textContent = row.note || '';
-            tdNote.appendChild(noteSpan);
-        }
-        tr.appendChild(tdNote);
-
-        // Actions
-        const tdActions = document.createElement('td');
-        tdActions.className = 'rincgf-actions-cell';
-
-        const btnEdit = el('button', { type: 'button', className: 'rincgf-btn rincgf-btn-edit' });
-        btnEdit.textContent = 'Edit note';
-        btnEdit.addEventListener('click', () => { editingId = row.gallery_id; render(); });
-        tdActions.appendChild(btnEdit);
-
-        tdActions.appendChild(document.createElement('br'));
-
-        const btnRemove = el('button', { type: 'button', className: 'rincgf-btn rincgf-btn-remove' });
-        btnRemove.textContent = 'Remove';
-        btnRemove.addEventListener('click', () => handleRemove(row.gallery_id, row.title));
-        tdActions.appendChild(btnRemove);
-
-        tr.appendChild(tdActions);
-
-        return tr;
+        const target = focusSelector && ui.drawer.querySelector(focusSelector);
+        if (target) target.focus();
     }
 
-    function dateCell(value) {
-        const td = document.createElement('td');
-        td.className = 'rincgf-date-cell';
-        td.textContent = value ? formatDate(value) : '—';
-        return td;
+    function noteSection(row) {
+        const section = el('div', { className: 'rincgf-note' });
+        section.appendChild(el('div', { className: 'rincgf-note-heading', textContent: 'Your note (only you see this)' }));
+        const actions = el('div', { className: 'rincgf-note-actions' });
+
+        if (draft !== null) {
+            const textarea = el('textarea', { className: 'rincgf-inline-note', maxLength: 2000, rows: 4, value: draft, readOnly: busy });
+            textarea.setAttribute('aria-label', 'Note');
+            textarea.addEventListener('input', () => { draft = textarea.value; });
+            section.appendChild(textarea);
+            actions.appendChild(button('rincgf-pill rincgf-primary', 'Save', () => handleSaveNote(row.gallery_id)));
+            actions.appendChild(button('rincgf-pill', 'Cancel', () => {
+                draft = null;
+                drawerMsg = '';
+                renderDrawer('.rincgf-edit');
+            }));
+        } else {
+            section.appendChild(el('p', { className: 'rincgf-note-text', textContent: row.note || 'No note yet.' }));
+            actions.appendChild(button('rincgf-pill rincgf-edit', 'Edit note', () => {
+                draft = row.note || '';
+                renderDrawer('textarea');
+            }));
+            actions.appendChild(button('rincgf-link-btn rincgf-remove', 'Remove favorite', () => handleRemove(row)));
+        }
+        actions.querySelectorAll('button').forEach(b => { b.disabled = busy; });
+        section.appendChild(actions);
+
+        if (drawerMsg) {
+            const p = el('p', { className: 'rincgf-error', textContent: drawerMsg });
+            p.setAttribute('role', 'alert');
+            section.appendChild(p);
+        }
+        return section;
     }
 
     // -------------------------------------------------------------------------
     // Action handlers
     // -------------------------------------------------------------------------
 
-    async function handleSaveNote(galleryId, note) {
+    async function handleSaveNote(galleryId) {
+        const note = draft;
+        busy = true;
+        drawerMsg = '';
+        renderDrawer();
         try {
             const data = await apiFetch('PATCH', '/note', { gallery_id: galleryId, note });
             const saved = data.note !== undefined ? data.note : note;
@@ -316,22 +374,40 @@
                     ? Object.assign({}, r, { note: saved, note_updated_at: data.note_updated_at || r.note_updated_at })
                     : r
             );
-            editingId = null;
-            render();
+            if (selectedId === galleryId && draft === note) draft = null;
         } catch (err) {
-            showError('Could not save note. Please try again.');
+            reportError(galleryId, 'Could not save note. Please try again.');
+        }
+        busy = false;
+        update();
+        if (selectedId !== null) renderDrawer(draft === null ? '.rincgf-edit' : 'textarea');
+    }
+
+    async function handleRemove(row) {
+        if (!confirm('Remove "' + row.title + '" from your favorites?')) return;
+        busy = true;
+        drawerMsg = '';
+        renderDrawer();
+        try {
+            await apiFetch('DELETE', '/favorite', null, { gallery_id: row.gallery_id });
+            busy = false;
+            allRows = allRows.filter(r => r.gallery_id !== row.gallery_id);
+            update();
+            if (selectedId === row.gallery_id) closeDrawer();
+            else if (selectedId !== null) renderDrawer('.rincgf-close');
+        } catch (err) {
+            busy = false;
+            reportError(row.gallery_id, 'Could not remove favorite. Please try again.');
+            if (selectedId !== null) renderDrawer('.rincgf-remove');
         }
     }
 
-    async function handleRemove(galleryId, title) {
-        if (!confirm('Remove "' + title + '" from your favorites?')) return;
-        try {
-            await apiFetch('DELETE', '/favorite', null, { gallery_id: galleryId });
-            allRows = allRows.filter(r => r.gallery_id !== galleryId);
-            if (editingId === galleryId) editingId = null;
-            render();
-        } catch (err) {
-            showError('Could not remove favorite. Please try again.');
+    // Shown in the drawer if it is still on that gallery, otherwise as an alert.
+    function reportError(galleryId, message) {
+        if (selectedId === galleryId) {
+            drawerMsg = message;
+        } else {
+            alert(message);
         }
     }
 
@@ -339,20 +415,22 @@
     // Helpers
     // -------------------------------------------------------------------------
 
-    function showError(msg) {
-        container.textContent = '';
-        tableBody = null;
-        const p = el('p', { className: 'rincgf-error' });
-        p.textContent = msg;
-        container.appendChild(p);
+    // Favorite and note times are stored as UTC.
+    function formatTimestamp(value) {
+        if (!value) return '—';
+        return format(new Date(value.replace(' ', 'T') + 'Z'), value);
     }
 
-    function formatDate(iso) {
-        if (!iso) return '—';
-        // iso is a MySQL DATETIME string: "2026-06-14 10:30:00"
-        const d = new Date(iso.replace(' ', 'T') + 'Z');
-        if (isNaN(d.getTime())) return iso;
-        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    // Publication time is post_date, already site-local: show its calendar date as is.
+    function formatLocalDate(value) {
+        if (!value) return '—';
+        const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+        return format(new Date(y, m - 1, d), value);
+    }
+
+    function format(date, fallback) {
+        if (isNaN(date.getTime())) return fallback;
+        return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
     }
 
     async function apiFetch(method, endpoint, body, queryParams) {
@@ -379,19 +457,23 @@
         if (!res.ok) {
             let msg = 'HTTP ' + res.status;
             try {
-                const j = await res.json();
-                if (j.message) msg = j.message;
+                const data = await res.json();
+                if (data.message) msg = data.message;
             } catch (_) {}
             throw new Error(msg);
         }
         return res.json();
     }
 
+    function button(className, text, onClick) {
+        const node = el('button', { type: 'button', className, textContent: text });
+        node.addEventListener('click', onClick);
+        return node;
+    }
+
     function el(tag, props) {
         const node = document.createElement(tag);
-        if (props) {
-            Object.keys(props).forEach(k => { node[k] = props[k]; });
-        }
+        Object.keys(props || {}).forEach(k => { node[k] = props[k]; });
         return node;
     }
 })();

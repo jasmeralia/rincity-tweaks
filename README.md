@@ -46,7 +46,7 @@ A WordPress plugin (v0.6.22) that replaces Envira's built-in ElevateZoom addon w
 
 ### [rincity-gallery-favorites](rincity-gallery-favorites/)
 
-A WordPress plugin (v1.0.3) providing a member-only favorites/bookmarks system for Envira gallery pages. Logged-in aMember members can favorite galleries, add private notes, and view their full favorites list via a shortcode-driven management page, backed by a REST API and a custom database table. See [rincity-gallery-favorites/README.md](rincity-gallery-favorites/README.md) for full documentation.
+A WordPress plugin (v1.1.1) providing a member-only favorites/bookmarks system for Envira gallery pages. Logged-in aMember members can favorite galleries, add private notes, and view their full favorites list via a shortcode-driven management page, backed by a REST API and a custom database table. See [rincity-gallery-favorites/README.md](rincity-gallery-favorites/README.md) for full documentation.
 
 ### [rincity-image-size-control](rincity-image-size-control/)
 

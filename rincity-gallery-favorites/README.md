@@ -1,6 +1,6 @@
 # rincity-gallery-favorites
 
-**Version:** 1.0.3  
+**Version:** 1.1.1  
 **Deploy path:** `wp-content/plugins/rincity-gallery-favorites/`
 
 ## Description
@@ -15,7 +15,7 @@ A **Gallery Tools** widget (id: `rincgf_widget`) renders in the sidebar on Envir
 
 ### Favorites page
 
-The `[rincity_gallery_favorites_page]` shortcode renders a member's full favorites list — gallery title, cover thumbnail, and personal note. Place this shortcode on a members-only page at `/my-favorite-galleries/`.
+The `[rincity_gallery_favorites_page]` shortcode renders a member's full favorites list as a grid of cover posters. Members can search titles, notes, and categories; sort by publication date, favorited date, note date, or title; show only galleries with notes; and filter by one category at a time. Selecting a poster opens a details drawer for reading or editing the note, filtering by one of its categories, and removing the favorite. Place this shortcode on a members-only page at `/my-favorite-galleries/`.
 
 ### REST API
 
@@ -71,6 +71,8 @@ make rincity-gallery-favorites
 ```
 
 ## Changelog
+- **1.1.1** — Keep note drafts safe while saving and confirm unsaved changes before closing; improve focus, category filtering, error contrast, gallery links, and accessible cover tiles; handle whitespace-only search and restore REST error messages.
+- **1.1.0** — Replace the favorites table with a poster grid and details drawer, adding category filters and a "With notes" toggle (Odoo #785); fix publication dates showing one day early (Odoo #784); derive the asset version from the plugin header, which had drifted from the cache-busting constant.
 - **1.0.4** — `get_cover_image_url()` now uses the shared cover crop resolver from `rc_tweaks` (`rincity_resolve_gallery_cover_url()`) instead of its own copy of the brittle `-scaled.<ext>`-only transformation, fixing the same full-size-original fallback bug as the album shortcode for non-scaled cover sources. (Odoo #402)
 - **1.0.3** — Add Categories column to the favorites management table (comma-separated deep links to `envira-category` archive pages; included in the search filter); add a sortable Favorites count column to the WP Admin Envira Galleries list; fix the mobile virtual keyboard dismissing on each search keypress by splitting rendering into a one-time shell init and a table-only update on input.
 - **1.0.0** — Initial release: sidebar widget, favorites page shortcode, REST API, aMember session integration.
