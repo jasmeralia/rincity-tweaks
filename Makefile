@@ -23,7 +23,7 @@ rincity-envira-zoom: ## Deploy rincity-envira-zoom to wp-content/plugins/rincity
 	sudo rsync -av --chown=$(OWNER) rincity-envira-zoom/ $(PLUGINS)/rincity-envira-zoom/
 
 rincity-gallery-favorites: ## Deploy rincity-gallery-favorites to wp-content/plugins/rincity-gallery-favorites/
-	sudo rsync -av --chown=$(OWNER) rincity-gallery-favorites/ $(PLUGINS)/rincity-gallery-favorites/
+	sudo rsync -av --exclude=tests/ --chown=$(OWNER) rincity-gallery-favorites/ $(PLUGINS)/rincity-gallery-favorites/
 
 rincity-image-size-control: ## Deploy rincity-image-size-control to wp-content/plugins/rincity-image-size-control/
 	sudo rsync -av --chown=$(OWNER) rincity-image-size-control/ $(PLUGINS)/rincity-image-size-control/
