@@ -1,6 +1,6 @@
 # rincity-gallery-favorites
 
-**Version:** 1.1.1  
+**Version:** 1.1.2  
 **Deploy path:** `wp-content/plugins/rincity-gallery-favorites/`
 
 ## Description
@@ -71,6 +71,7 @@ make rincity-gallery-favorites
 ```
 
 ## Changelog
+- **1.1.2** — Preserve backslashes in notes submitted through the JSON REST API (removes wp_unslash from the note sanitizer).
 - **1.1.1** — Keep note drafts safe while saving and confirm unsaved changes before closing; improve focus, category filtering, error contrast, gallery links, and accessible cover tiles; handle whitespace-only search and restore REST error messages.
 - **1.1.0** — Replace the favorites table with a poster grid and details drawer, adding category filters and a "With notes" toggle (Odoo #785); fix publication dates showing one day early (Odoo #784); derive the asset version from the plugin header, which had drifted from the cache-busting constant.
 - **1.0.4** — `get_cover_image_url()` now uses the shared cover crop resolver from `rc_tweaks` (`rincity_resolve_gallery_cover_url()`) instead of its own copy of the brittle `-scaled.<ext>`-only transformation, fixing the same full-size-original fallback bug as the album shortcode for non-scaled cover sources. (Odoo #402)

@@ -194,7 +194,7 @@ final class RinCity_Gallery_Favorites_Rest_Controller {
     }
 
     public function sanitize_note_arg( $value ): string {
-        $note = wp_unslash( (string) $value );
+        $note = (string) $value;
         $note = sanitize_textarea_field( $note );
         return mb_substr( $note, 0, RINCGF_NOTE_MAX );
     }
