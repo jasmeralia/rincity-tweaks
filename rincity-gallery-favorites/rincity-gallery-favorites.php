@@ -2,13 +2,13 @@
 /**
  * Plugin Name: RinCity Gallery Favorites
  * Description: Member-only favorites/bookmarks for Envira standalone gallery pages, with sidebar widget and management page.
- * Version:     1.0.4
+ * Version:     1.1.0
  * Author:      Morgan Blackthorne
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RINCGF_VERSION',    '1.0.3' );
+define( 'RINCGF_VERSION',    get_file_data( __FILE__, [ 'Version' => 'Version' ] )['Version'] );
 define( 'RINCGF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RINCGF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'RINCGF_NOTE_MAX',   2000 );
