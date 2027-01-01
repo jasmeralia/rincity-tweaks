@@ -40,6 +40,12 @@ A WordPress plugin (v1.5.0) that extends the default WordPress search to include
 - Only active gallery items are counted
 - Envira gallery entries in search results show a "View Set" button instead of the theme's default "Read More"
 
+### [rincity-envira-update-path](rincity-envira-update-path/)
+
+A WordPress must-use plugin (v1.0.0) that sets the `plugin` field of pending Envira updates to the plugin file, so background auto-updates apply to Envira Gallery and its add-ons. See [rincity-envira-update-path/README.md](rincity-envira-update-path/README.md) for full documentation.
+
+**Deploy path:** `wp-content/mu-plugins/rincity-envira-update-path.php`
+
 ### [rincity-envira-zoom](rincity-envira-zoom/)
 
 A WordPress plugin (v0.6.22) that replaces Envira's built-in ElevateZoom addon with [Panzoom](https://github.com/timmywil/panzoom) (`@panzoom/panzoom` v4.6.2). Provides scroll-wheel zoom, drag-to-pan, and double-click zoom-to-cursor on lightbox images, plus background-loading the pre-scale original for higher-resolution zoom (with an HD status indicator) and an image info overlay showing resolution. Panzoom is bundled locally (`assets/panzoom.min.js`) — no CDN dependency. See [rincity-envira-zoom/README.md](rincity-envira-zoom/README.md) for full documentation.
@@ -138,6 +144,7 @@ rincity-envira-covers  →  cover manifest (JSON)
 | rincity-throwback-posts | Python 3.10+, tweepy 4.16.0+, jinja2 3.1.6+ |
 | rincity-envira-exif | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin |
 | rincity-envira-search-enhancements | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin |
+| rincity-envira-update-path | WordPress 5.5+, PHP 7.0+, Envira Gallery Pro |
 | rincity-envira-zoom | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin |
 | rincity-gallery-favorites | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin, aMember |
 | rincity-image-size-control | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin |

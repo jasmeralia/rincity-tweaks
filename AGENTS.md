@@ -138,6 +138,7 @@ Keep entries on a single line. Reference Odoo task IDs where relevant.
 |---|---|---|
 | `rc_tweaks` | `plugins/rc_tweaks/` | General site tweaks; amember bridge, album page, feed generator |
 | `rincity-envira-exif` | `plugins/rincity-envira-exif/` | Per-gallery EXIF summary block on gallery pages |
+| `rincity-envira-update-path` | **mu-plugins** | Sets the `plugin` field of Envira update records to the plugin file so background auto-updates apply |
 | `rincity-envira-zoom` | `plugins/rincity-envira-zoom/` | Panzoom lightbox zoom; HD background-load; image info overlay |
 | `rincity-envira-search-enhancements` | `plugins/rincity-envira-search-enhancements/` | |
 | `rincity-gallery-favorites` | `plugins/rincity-gallery-favorites/` | Member favorites system |
