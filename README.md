@@ -111,6 +111,12 @@ A WordPress must-use plugin (v1.0.1) that strips sub-minute precision from sched
 
 **Deploy path:** `wp-content/mu-plugins/rincity-zero-scheduled-seconds.php`
 
+### [rincity-stale-update-filter](rincity-stale-update-filter/)
+
+A WordPress must-use plugin (v1.0.0) that drops pending plugin and theme "updates" that are no newer than the installed version, which stops false Wordfence "needs an upgrade (X -> X)" alerts after a background auto-update. See [rincity-stale-update-filter/README.md](rincity-stale-update-filter/README.md) for full documentation.
+
+**Deploy path:** `wp-content/mu-plugins/rincity-stale-update-filter.php`
+
 ## Workflow
 
 ```
@@ -138,6 +144,7 @@ rincity-envira-covers  →  cover manifest (JSON)
 | rincity-nav-tweaks | WordPress 5.0+, PHP 7.0+ |
 | rincity-news-widget | WordPress 5.0+, PHP 7.0+, Envira Gallery plugin |
 | rincity-plugin-update-email-recipient | WordPress 5.0+, PHP 7.0+ |
+| rincity-stale-update-filter | WordPress 5.5+, PHP 7.0+ |
 | rincity-wf-block-logger | WordPress 5.0+, PHP 7.0+, Wordfence plugin |
 | rincity-wordfence-temp-allowlist | WordPress 5.0+, PHP 7.0+, Wordfence plugin |
 | rincity-zero-scheduled-seconds | WordPress 5.0+, PHP 5.3+ |

@@ -3,9 +3,9 @@ PLUGINS     := $(WP_CONTENT)/plugins
 MU_PLUGINS  := $(WP_CONTENT)/mu-plugins
 OWNER       := nobody:nogroup
 
-.PHONY: all rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds test help
+.PHONY: all rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds test help
 
-all: rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds ## Deploy all plugins
+all: rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds ## Deploy all plugins
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*##"}; {printf "  %-40s %s\n", $$1, $$2}'
@@ -52,6 +52,11 @@ rincity-plugin-update-email-recipient: ## Deploy rincity-plugin-update-email-rec
 		rincity-plugin-update-email-recipient/rincity-plugin-update-email-recipient.php \
 		$(MU_PLUGINS)/rincity-plugin-update-email-recipient.php
 
+rincity-stale-update-filter: ## Deploy rincity-stale-update-filter to wp-content/mu-plugins/
+	sudo install -o nobody -g nogroup -m 644 \
+		rincity-stale-update-filter/rincity-stale-update-filter.php \
+		$(MU_PLUGINS)/rincity-stale-update-filter.php
+
 rincity-wallpaper-candidates: ## Deploy rincity-wallpaper-candidates to wp-content/plugins/rincity-wallpaper-candidates/
 	sudo rsync -av --chown=$(OWNER) rincity-wallpaper-candidates/ $(PLUGINS)/rincity-wallpaper-candidates/
 
@@ -75,3 +80,4 @@ test: ## Run dependency-free plugin tests
 	# test needs to build real fixture images, and it is not what actually serves the site.
 	/usr/local/lsws/lsphp83/bin/php rincity-media-sync/tests/test-paths.php
 	/usr/local/lsws/lsphp83/bin/php rc_tweaks/tests/test-cover-resolver.php
+	/usr/local/lsws/lsphp83/bin/php rincity-stale-update-filter/tests/test-filter.php
