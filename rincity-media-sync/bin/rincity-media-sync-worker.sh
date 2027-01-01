@@ -8,7 +8,12 @@ AWS=/usr/local/bin/aws
 PHP=/usr/local/lsws/lsphp83/bin/php
 
 mkdir -p "$STATE/queue/put" "$STATE/queue/del" "$STATE/failed"
-exec 9>"$STATE/lock"
+# The spawning PHP process's open files are inherited. If this open fails, descriptor 9 is still
+# one of them, and flock would lock that file until PHP closes it.
+if ! exec 9>"$STATE/lock"; then
+    logger -p user.err -t rincity-media-sync "cannot open $STATE/lock; not draining"
+    exit 1
+fi
 /usr/bin/flock -n 9 || exit 0
 
 [[ -e "$STATE/DISABLED" ]] && exit 0

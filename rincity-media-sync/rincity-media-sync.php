@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RinCity Media Sync
  * Description: Asynchronously mirrors new, changed, and deleted WordPress media to S3.
- * Version:     1.0.0
+ * Version:     1.0.1
  * Author:      Morgan Blackthorne
  */
 

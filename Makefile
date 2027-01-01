@@ -37,9 +37,13 @@ rincity-media-sync: ## Deploy rincity-media-sync to wp-content/mu-plugins/
 		rincity-media-sync/ $(MU_PLUGINS)/rincity-media-sync/
 	sudo chmod 755 $(MU_PLUGINS)/rincity-media-sync/bin/rincity-media-sync-worker.sh
 	sudo install -d -o nobody -g nogroup -m 755 \
+		/var/tmp/rincity-media-sync \
+		/var/tmp/rincity-media-sync/queue \
 		/var/tmp/rincity-media-sync/queue/put \
 		/var/tmp/rincity-media-sync/queue/del \
 		/var/tmp/rincity-media-sync/failed
+	# A root-run wp-cli can leave root-owned state that the web user cannot write.
+	sudo chown -R nobody:nogroup /var/tmp/rincity-media-sync
 
 rincity-nav-tweaks: ## Deploy rincity-nav-tweaks to wp-content/plugins/rincity-nav-tweaks/
 	sudo rsync -av --chown=$(OWNER) --exclude='README.md' rincity-nav-tweaks/ $(PLUGINS)/rincity-nav-tweaks/
@@ -79,5 +83,6 @@ test: ## Run dependency-free plugin tests
 	# Use lsphp83, not the bare 'php' package: it lacks GD, which the cover-resolver
 	# test needs to build real fixture images, and it is not what actually serves the site.
 	/usr/local/lsws/lsphp83/bin/php rincity-media-sync/tests/test-paths.php
+	bash rincity-media-sync/tests/test-worker-lock.sh
 	/usr/local/lsws/lsphp83/bin/php rc_tweaks/tests/test-cover-resolver.php
 	/usr/local/lsws/lsphp83/bin/php rincity-stale-update-filter/tests/test-filter.php
