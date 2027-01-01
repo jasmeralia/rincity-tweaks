@@ -1,6 +1,6 @@
 # rincity-media-sync
 
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Deploy path:** `wp-content/mu-plugins/rincity-media-sync.php` and
 `wp-content/mu-plugins/rincity-media-sync/`
 
@@ -77,10 +77,13 @@ make test
 shellcheck rincity-media-sync/bin/rincity-media-sync-worker.sh
 ```
 
+The worker lock test is `rincity-media-sync/tests/test-worker-lock.sh`.
+
 The plugin enqueues no CSS or JavaScript, so its version is bookkeeping only; there
 are no WordPress asset query strings to cache-bust.
 
 ## Changelog
 
+- **1.0.1** - The worker stops when it cannot open its lock file. Before, it went on to lock whatever file PHP had open on descriptor 9, which could stall the site's front end. Deploy now gives the web user the whole state directory (Odoo #801).
 - **1.0.0** — Initial release replacing WP Offload Media with asynchronous, write-path-only S3 synchronization and exact CloudFront invalidation (Odoo task #17).
 
