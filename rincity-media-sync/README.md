@@ -84,8 +84,6 @@ are no WordPress asset query strings to cache-bust.
 
 ## Changelog
 
-- **1.0.1** - The worker stops when it cannot open its lock file. Before, it went on to lock whatever
-  file PHP had open on descriptor 9, which could stall the site's front end. Deploy now gives the
-  web user the whole state directory (Odoo #801).
+- **1.0.1** - The worker stops when it cannot open its lock file. Before, it went on to lock whatever file PHP had open on descriptor 9, which could stall the site's front end. Deploy now gives the web user the whole state directory (Odoo #801).
 - **1.0.0** — Initial release replacing WP Offload Media with asynchronous, write-path-only S3 synchronization and exact CloudFront invalidation (Odoo task #17).
 
