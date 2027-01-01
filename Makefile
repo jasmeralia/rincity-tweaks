@@ -3,9 +3,9 @@ PLUGINS     := $(WP_CONTENT)/plugins
 MU_PLUGINS  := $(WP_CONTENT)/mu-plugins
 OWNER       := nobody:nogroup
 
-.PHONY: all rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds test help
+.PHONY: all rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-update-path rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds test help
 
-all: rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds ## Deploy all plugins
+all: rc_tweaks rincity-envira-exif rincity-envira-search-enhancements rincity-envira-update-path rincity-envira-zoom rincity-gallery-favorites rincity-image-size-control rincity-media-sync rincity-nav-tweaks rincity-news-widget rincity-plugin-update-email-recipient rincity-stale-update-filter rincity-wallpaper-candidates rincity-wf-block-logger rincity-wordfence-temp-allowlist rincity-zero-scheduled-seconds ## Deploy all plugins
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*##"}; {printf "  %-40s %s\n", $$1, $$2}'
@@ -18,6 +18,11 @@ rincity-envira-exif: ## Deploy rincity-envira-exif to wp-content/plugins/rincity
 
 rincity-envira-search-enhancements: ## Deploy rincity-envira-search-enhancements to wp-content/plugins/
 	sudo rsync -av --chown=$(OWNER) --exclude='README.md' rincity-envira-search-enhancements/ $(PLUGINS)/rincity-envira-search-enhancements/
+
+rincity-envira-update-path: ## Deploy rincity-envira-update-path to wp-content/mu-plugins/
+	sudo install -o nobody -g nogroup -m 644 \
+		rincity-envira-update-path/rincity-envira-update-path.php \
+		$(MU_PLUGINS)/rincity-envira-update-path.php
 
 rincity-envira-zoom: ## Deploy rincity-envira-zoom to wp-content/plugins/rincity-envira-zoom/
 	sudo rsync -av --chown=$(OWNER) rincity-envira-zoom/ $(PLUGINS)/rincity-envira-zoom/
@@ -86,3 +91,4 @@ test: ## Run dependency-free plugin tests
 	bash rincity-media-sync/tests/test-worker-lock.sh
 	/usr/local/lsws/lsphp83/bin/php rc_tweaks/tests/test-cover-resolver.php
 	/usr/local/lsws/lsphp83/bin/php rincity-stale-update-filter/tests/test-filter.php
+	/usr/local/lsws/lsphp83/bin/php rincity-envira-update-path/tests/test-filter.php
